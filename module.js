@@ -53,7 +53,7 @@ function getTotalSkillPoints(actor) {
 			}
 		});
  	return total - game.settings.get(CBRStatSkillPointsCounter.ID, "SkillOffset");// 26 is skill points that are already invested in 13 skills (althetics etc.): (13 * 2);
-};
+}
 
 function getTotalStatPoints(actor) {
 	let total = 0;
@@ -66,18 +66,24 @@ function getTotalStatPoints(actor) {
 		});
 	}
 	return total - game.settings.get(CBRStatSkillPointsCounter.ID, "StatOffset");
-};
+}
 
-Hooks.on('renderActorSheet', (app, html, data) => {
-    if (data.actor.type !== 'character') return;
+function renderCounters(app, html, data) {
+    const actor = app.actor ?? data?.actor;
+    if (actor?.type !== 'character') return;
+
+    // ApplicationV1 supplies jQuery, while ApplicationV2 supplies an HTMLElement.
+    const root = html?.jquery ? html[0] : html;
+    const woundState = root?.querySelector?.('.actor-details-wound-state');
+    if (!woundState) return;
     
-    let counters = '<div class="skill-points-total text-center">';
+    let counters = '<div class="skill-points-total text-center" style="width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center;">';
 	
 	let maxStat = game.settings.get(CBRStatSkillPointsCounter.ID, "StatMax_default");
 	let maxSkill = game.settings.get(CBRStatSkillPointsCounter.ID, "SkillMax_default");
 
-	let totalStat = getTotalStatPoints(data.actor);
-	let totalSkill = getTotalSkillPoints(data.actor);
+	let totalStat = getTotalStatPoints(actor);
+	let totalSkill = getTotalSkillPoints(actor);
 	if(maxStat != null && maxSkill != null)
 	{
 		if(game.settings.get(CBRStatSkillPointsCounter.ID, "Subtractive"))
@@ -98,6 +104,8 @@ Hooks.on('renderActorSheet', (app, html, data) => {
 	}
 	counters += '</div>';
 
-	$(".actor-details-wound-state").empty();
-	$(".actor-details-wound-state").append(counters);
-});
+	woundState.innerHTML = counters;
+}
+
+Hooks.on('renderActorSheet', renderCounters);
+Hooks.on('renderActorSheetV2', renderCounters);

@@ -1,0 +1,66 @@
+name: Build module
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag and branch
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid version tag: $TAG" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/master; then
+            echo "Tag $TAG does not point to a commit on master" >&2
+            exit 1
+          fi
+
+      - name: Test
+        run: node --test tests/*.test.mjs
+
+      - name: Package module
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          jq --arg version "$TAG" --arg release_url "$release_url" \
+            '.version = $version | .manifest = ($release_url + "/module.json") | .download = ($release_url + "/module.zip")' \
+            module.json > module.json.tmp
+          mv module.json.tmp module.json
+          rm -f module.zip
+          # Keep this allowlist limited to files required by the module.
+          zip -X module.zip module.json module.js LICENSE
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: cyberpunk-red-statskill-points-counters-${{ github.ref_name }}
+          path: module.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "Release $TAG"
+            gh release upload "$TAG" module.json module.zip --clobber
+          else
+            gh release create "$TAG" module.json module.zip \
+              --verify-tag --title "Release $TAG" --generate-notes
+          fi

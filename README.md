@@ -9,7 +9,7 @@ Supports Foundry VTT 12 and 13 with the Cyberpunk RED system.
 Install using the manifest URL:
 
 ```text
-https://github.com/spechurkin/FVTT-CBR-SPSP-Counter/releases/latest/download/module.json
+https://github.com/spechurkin/cyberpunk-red-statskill-points-counters/releases/latest/download/module.json
 ```
 
 Release archives are built by GitHub Actions when a version tag is pushed.
